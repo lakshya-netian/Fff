@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">TapFlow</string>
+    <string name="accessibility_service_label">TapFlow Screen Control</string>
+    <string name="accessibility_service_description">Lets TapFlow read on-screen controls and execute taps, typing, swipes, and navigation steps you ask for by voice or text.</string>
+    <string name="nav_agent">Control</string>
+    <string name="nav_chat">Talk</string>
+    <string name="nav_brain">Brain</string>
+    <string name="nav_memories">Memory</string>
+    <string name="nav_lessons">Lessons</string>
+    <string name="auth_headline">Your talkable AI that controls your screen — and learns from every mistake.</string>
+    <string name="auth_subheadline">Speak naturally to open apps, tap buttons, scroll, and automate multi-step tasks. TapFlow remembers what you say and turns every correction into a permanent guardrail.</string>
+    <string name="auth_sign_in_google">Continue with Google</string>
+    <string name="auth_feature_memory">Executes real taps, swipes, typing &amp; app launches</string>
+    <string name="auth_feature_lessons">Talks back aloud &amp; floats over any app</string>
+    <string name="auth_feature_private">Remembers facts &amp; never repeats past mistakes</string>
+    <string name="chat_placeholder">Talk to TapFlow or ask a question…</string>
+    <string name="chat_send">Send message</string>
+    <string name="chat_empty_title">Ready to talk &amp; act</string>
+    <string name="chat_empty_subtitle">Chat naturally by voice or text. Every preference you share and mistake you correct stays in your Brain.</string>
+    <string name="memories_title">Memory Vault</string>
+    <string name="memories_empty_title">No memories yet</string>
+    <string name="memories_empty_subtitle">Tell me something in chat or voice, or tap Add Memory to save facts, preferences, and instructions.</string>
+    <string name="lessons_title">Mistake Journal</string>
+    <string name="lessons_empty_title">No mistakes logged yet</string>
+    <string name="lessons_empty_subtitle">When I tap the wrong thing or give a bad reply, correct it so I never repeat that mistake.</string>
+    <string name="settings_title">Voice &amp; Controls</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_add_memory">Add Memory</string>
+    <string name="action_log_mistake">Log Mistake</string>
+    <string name="action_correct_reply">Correct mistake</string>
+    <string name="action_pin_memory">Remember this</string>
+</resources>

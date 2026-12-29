@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User preferences for TapFlow automatic memory capture and mistake learning.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the parent document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address from Google Sign-In (private to owner)."
+        },
+        "autoCaptureMemories": {
+          "type": "boolean",
+          "description": "Whether TapFlow automatically saves facts and preferences from chat."
+        },
+        "autoLearnMistakes": {
+          "type": "boolean",
+          "description": "Whether TapFlow automatically extracts mistake lessons from user corrections."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "autoCaptureMemories", "autoLearnMistakes", "createdAt", "updatedAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "A persistent fact, preference, routine, project note, or instruction remembered from the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "content": {
+          "type": "string",
+          "description": "Clear concise statement of what TapFlow should remember."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PREFERENCE", "FACT", "ROUTINE", "INSTRUCTION", "PROJECT"],
+          "description": "Memory classification."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["AUTO", "PINNED", "MANUAL"],
+          "description": "How this memory was captured."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this memory is currently injected into AI prompts."
+        },
+        "recallCount": {
+          "type": "integer",
+          "description": "How many times this memory has been injected into assistant context."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "content", "category", "source", "active", "recallCount", "createdAt", "updatedAt"]
+    },
+    "MistakeLesson": {
+      "title": "MistakeLesson",
+      "description": "A mistake TapFlow made before paired with the corrective rule to never repeat it.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "mistake": {
+          "type": "string",
+          "description": "Description of the mistake or unwanted behavior made before."
+        },
+        "correction": {
+          "type": "string",
+          "description": "Concrete guardrail rule TapFlow must follow going forward."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["TONE", "ACCURACY", "FORMAT", "WORKFLOW", "BEHAVIOR"],
+          "description": "Area where the mistake occurred."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["CRITICAL", "IMPORTANT", "STYLE"],
+          "description": "Priority of enforcing this lesson in AI replies."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["AUTO", "FLAGGED", "MANUAL"],
+          "description": "How this mistake lesson was logged."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this guardrail is actively enforced in AI prompts."
+        },
+        "appliedCount": {
+          "type": "integer",
+          "description": "Number of times this lesson was reinforced or applied."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "mistake", "correction", "category", "severity", "source", "active", "appliedCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message turn in the user's TapFlow conversation history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "ASSISTANT"],
+          "description": "Sender role."
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text content."
+        },
+        "capturedMemoryLabels": {
+          "type": "array",
+          "description": "Short summaries of memories auto-saved from this message turn."
+        },
+        "capturedLessonLabels": {
+          "type": "array",
+          "description": "Short summaries of mistake lessons auto-learned from this message turn."
+        },
+        "flaggedMistake": {
+          "type": "boolean",
+          "description": "Whether the user flagged this assistant message as a mistake to learn from."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "role", "content", "capturedMemoryLabels", "capturedLessonLabels", "flaggedMistake", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile and learning settings."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "Owner-isolated persistent user memories."
+    },
+    "/users/{userId}/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/MistakeLesson" },
+      "description": "Owner-isolated learned mistakes and corrective guardrails."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Owner-isolated chat conversation history."
+    }
+  }
+}

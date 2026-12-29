@@ -1,0 +1,189 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isValidStringList(value, maxItems) {
+      return value is list &&
+        value.size() <= maxItems &&
+        (value.size() == 0 || (value[0] is string && value[0].size() <= 240));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() <= 100 &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 200)) &&
+        data.autoCaptureMemories is bool &&
+        data.autoLearnMistakes is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMemoryItem(data, userId) {
+      return data.userId == userId &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 600 &&
+        data.category in ['PREFERENCE', 'FACT', 'ROUTINE', 'INSTRUCTION', 'PROJECT'] &&
+        data.source in ['AUTO', 'PINNED', 'MANUAL'] &&
+        data.active is bool &&
+        data.recallCount is int && data.recallCount >= 0 && data.recallCount <= 100000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMistakeLesson(data, userId) {
+      return data.userId == userId &&
+        data.mistake is string && data.mistake.size() >= 1 && data.mistake.size() <= 500 &&
+        data.correction is string && data.correction.size() >= 1 && data.correction.size() <= 600 &&
+        data.category in ['TONE', 'ACCURACY', 'FORMAT', 'WORKFLOW', 'BEHAVIOR'] &&
+        data.severity in ['CRITICAL', 'IMPORTANT', 'STYLE'] &&
+        data.source in ['AUTO', 'FLAGGED', 'MANUAL'] &&
+        data.active is bool &&
+        data.appliedCount is int && data.appliedCount >= 0 && data.appliedCount <= 100000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+        data.role in ['USER', 'ASSISTANT'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+        isValidStringList(data.capturedMemoryLabels, 10) &&
+        isValidStringList(data.capturedLessonLabels, 10) &&
+        data.flaggedMistake is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- User Profile & Settings ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'autoCaptureMemories', 'autoLearnMistakes', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'autoCaptureMemories', 'autoLearnMistakes', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'autoCaptureMemories', 'autoLearnMistakes', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Persistent User Memories ---
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          incoming().keys().hasAll(['userId', 'content', 'category', 'source', 'active', 'recallCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'content', 'category', 'source', 'active', 'recallCount', 'createdAt', 'updatedAt']) &&
+          isValidMemoryItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          isValidMemoryItem(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Action: Edit memory details or toggle active state
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'category', 'active', 'updatedAt']) ||
+            // Action: Increment recall count when injected into AI context
+            incoming().diff(existing()).affectedKeys().hasOnly(['recallCount', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      // --- Learned Mistake Lessons & Guardrails ---
+      match /lessons/{lessonId} {
+        allow get: if isOwner(userId) && isValidId(lessonId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(lessonId) &&
+          incoming().keys().hasAll(['userId', 'mistake', 'correction', 'category', 'severity', 'source', 'active', 'appliedCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'mistake', 'correction', 'category', 'severity', 'source', 'active', 'appliedCount', 'createdAt', 'updatedAt']) &&
+          isValidMistakeLesson(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(lessonId) &&
+          isValidMistakeLesson(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Action: Edit mistake/correction rule or toggle active state
+            incoming().diff(existing()).affectedKeys().hasOnly(['mistake', 'correction', 'category', 'severity', 'active', 'updatedAt']) ||
+            // Action: Reinforce or track lesson application count
+            incoming().diff(existing()).affectedKeys().hasOnly(['appliedCount', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(lessonId);
+      }
+
+      // --- Conversation History ---
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'role', 'content', 'capturedMemoryLabels', 'capturedLessonLabels', 'flaggedMistake', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'role', 'content', 'capturedMemoryLabels', 'capturedLessonLabels', 'flaggedMistake', 'createdAt']) &&
+          isValidChatMessage(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Action: Attach auto-captured memory/lesson badges
+            incoming().diff(existing()).affectedKeys().hasOnly(['capturedMemoryLabels', 'capturedLessonLabels']) ||
+            // Action: Flag assistant message as a mistake
+            incoming().diff(existing()).affectedKeys().hasOnly(['flaggedMistake'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+    }
+  }
+}

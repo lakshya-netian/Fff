@@ -1,0 +1,6 @@
+{
+  "name": "TapFlow",
+  "description": "Talkable AI phone automation assistant with real Accessibility screen control, floating overlay orb, two-way voice commands, persistent memory, and mistake-learning guardrails.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
